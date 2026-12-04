@@ -1,66 +1,39 @@
-import { useCallback, useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import { getProfile } from "../services/profile.service.js";
+import portfolioFallback from "../data/portfolioFallback.json";
 
 const useProfile = () => {
-  const [profile, setProfile] = useState(null);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState("");
-  const [reloadCount, setReloadCount] = useState(0);
-
-  const refetch = useCallback(() => {
-    setLoading(true);
-    setError("");
-    setReloadCount((count) => count + 1);
-  }, []);
+  const [profile, setProfile] = useState(portfolioFallback.profile);
 
   useEffect(() => {
     let isMounted = true;
 
-    const loadProfile = async () => {
+    const refreshProfile = async () => {
       try {
         const response = await getProfile();
 
         if (!isMounted) return;
 
-        if (response.success) {
+        if (response.success && response.data) {
           setProfile(response.data);
-          setError("");
-        } else {
-          setError(response.message || "Failed to load profile.");
         }
       } catch (err) {
         if (!isMounted) return;
-
-        console.error("Public profile error:", err);
-
-        if (err.response?.data?.message) {
-          setError(err.response.data.message);
-        } else if (err.code === "ECONNABORTED") {
-          setError("Request timed out while connecting to the server.");
-        } else {
-          setError(
-            "Unable to connect to the portfolio server. Please check your connection or try again."
-          );
-        }
-      } finally {
-        if (isMounted) {
-          setLoading(false);
-        }
+        console.warn("Background profile refresh failed; using fallback data:", err.message);
       }
     };
 
-    loadProfile();
+    refreshProfile();
 
     return () => {
       isMounted = false;
     };
-  }, [reloadCount]);
+  }, []);
 
   return {
     profile,
-    loading,
-    error,
-    refetch,
+    loading: false,
+    error: "",
   };
 };
 

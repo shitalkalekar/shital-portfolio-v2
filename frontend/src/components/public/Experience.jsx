@@ -1,41 +1,45 @@
 import { useEffect, useState } from "react";
 import { getExperiences } from "../../services/experience.service.js";
+import portfolioFallback from "../../data/portfolioFallback.json";
+
+const getVisibleExperiences = (items) =>
+  Array.isArray(items)
+    ? items.filter((experience) => experience.isVisible !== false)
+    : [];
 
 const Experience = () => {
-  const [experiences, setExperiences] = useState([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState("");
+  const [experiences, setExperiences] = useState(() =>
+    getVisibleExperiences(portfolioFallback.experiences)
+  );
+  const [loading] = useState(false);
+  const [error] = useState("");
 
   useEffect(() => {
+    let isMounted = true;
+
     const fetchExperiences = async () => {
       try {
-        setLoading(true);
-        setError("");
-
         const response = await getExperiences();
 
-        if (response.success) {
-          const visibleExperiences = (response.data || []).filter(
-            (experience) => experience.isVisible !== false
-          );
+        if (!isMounted) return;
 
-          setExperiences(visibleExperiences);
-        } else {
-          setError(response.message || "Failed to load experience.");
+        if (response.success) {
+          const visibleExperiences = getVisibleExperiences(response.data);
+          if (visibleExperiences.length > 0) {
+            setExperiences(visibleExperiences);
+          }
         }
       } catch (err) {
-        console.error("Failed to fetch experiences:", err);
-
-        setError(
-          err.response?.data?.message ||
-          "Unable to load experience. Please try again later."
-        );
-      } finally {
-        setLoading(false);
+        if (!isMounted) return;
+        console.warn("Background experiences refresh failed; using fallback data:", err.message);
       }
     };
 
     fetchExperiences();
+
+    return () => {
+      isMounted = false;
+    };
   }, []);
 
   return (

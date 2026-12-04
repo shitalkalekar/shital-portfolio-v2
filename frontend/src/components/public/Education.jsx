@@ -1,47 +1,7 @@
 import { useEffect, useState, useRef } from "react";
 import { getEducations } from "../../services/education.service.js";
 import { TypingText } from "./Projects.jsx";
-
-// Chronological Education Data: SSC (10th) → HSC (12th) → B.Tech
-export const defaultEducationData = [
-  {
-    _id: "default-ssc",
-    degree: "Secondary School Certificate (SSC)",
-    fieldOfStudy: "10th Standard",
-    institution: "State Board of Maharashtra",
-    location: "Pune, India",
-    startDate: "2018-06-01",
-    endDate: "2019-05-31",
-    yearLabel: "2019",
-    specialization: "General Science & Mathematics",
-    description: "Completed secondary school education with strong fundamentals in mathematics, analytical problem solving, and sciences.",
-  },
-  {
-    _id: "default-hsc",
-    degree: "Higher Secondary Certificate (HSC)",
-    fieldOfStudy: "Science Stream (PCMB)",
-    institution: "Junior College of Science",
-    location: "Pune, India",
-    startDate: "2020-06-01",
-    endDate: "2022-05-31",
-    yearLabel: "2022",
-    specialization: "Physics, Chemistry, Mathematics & Biology",
-    description: "Specialized in the science curriculum developing rigorous quantitative reasoning and computer science foundations.",
-  },
-  {
-    _id: "default-btech",
-    degree: "Bachelor of Technology (B.Tech)",
-    fieldOfStudy: "Computer Science Engineering",
-    institution: "Savitribai Phule Pune University",
-    location: "Pune, India",
-    startDate: "2022-08-01",
-    endDate: "2026-06-30",
-    yearLabel: "2026",
-    specialization: "Artificial Intelligence & Full-Stack Development",
-    description: "Comprehensive engineering curriculum with deep focus on AI/ML algorithms, distributed architectures, cloud services, and full-stack engineering.",
-    isFinal: true,
-  },
-];
+import portfolioFallback from "../../data/portfolioFallback.json";
 
 const formatDate = (isoString) => {
   if (!isoString) return "";
@@ -151,10 +111,27 @@ const EducationCard = ({ item, isFinal }) => {
   );
 };
 
+const formatEducationList = (items) => {
+  if (!Array.isArray(items) || items.length === 0) return [];
+  const visibleEducation = items.filter((item) => item.isVisible !== false);
+  if (visibleEducation.length === 0) return [];
+
+  const sorted = [...visibleEducation].sort((a, b) => getRank(a) - getRank(b));
+  return sorted.map((item, idx) => ({
+    ...item,
+    isFinal: idx === sorted.length - 1,
+    yearLabel: extractYear(item, idx === 0 ? "2019" : idx === 1 ? "2022" : "2026"),
+  }));
+};
+
+export const defaultEducationData = formatEducationList(
+  portfolioFallback.education
+);
+
 const Education = () => {
   const [education, setEducation] = useState(defaultEducationData);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState("");
+  const [loading] = useState(false);
+  const [error] = useState("");
   const sectionRef = useRef(null);
   const [hasEnteredView, setHasEnteredView] = useState(false);
 
@@ -186,42 +163,31 @@ const Education = () => {
   }, []);
 
   useEffect(() => {
+    let isMounted = true;
+
     const fetchEducation = async () => {
       try {
-        setLoading(true);
-        setError("");
-
         const response = await getEducations();
 
-        if (response.success && response.data && response.data.length > 0) {
-          const visibleEducation = response.data.filter(
-            (item) => item.isVisible !== false
-          );
+        if (!isMounted) return;
 
-          if (visibleEducation.length > 0) {
-            const sorted = [...visibleEducation].sort((a, b) => getRank(a) - getRank(b));
-            const formatted = sorted.map((item, idx) => ({
-              ...item,
-              isFinal: idx === sorted.length - 1,
-              yearLabel: extractYear(item, idx === 0 ? "2019" : idx === 1 ? "2022" : "2026"),
-            }));
+        if (response.success && response.data && response.data.length > 0) {
+          const formatted = formatEducationList(response.data);
+          if (formatted.length > 0) {
             setEducation(formatted);
-          } else {
-            setEducation(defaultEducationData);
           }
-        } else {
-          setEducation(defaultEducationData);
         }
       } catch (err) {
-        console.error("Failed to fetch education:", err);
-        // Fallback to default high-quality chronological data
-        setEducation(defaultEducationData);
-      } finally {
-        setLoading(false);
+        if (!isMounted) return;
+        console.warn("Background education refresh failed; using fallback data:", err.message);
       }
     };
 
     fetchEducation();
+
+    return () => {
+      isMounted = false;
+    };
   }, []);
 
   const displayEducation = education.length > 0 ? education : defaultEducationData;

@@ -1,6 +1,12 @@
 import { useEffect, useState, useRef } from "react";
 import { getCertifications } from "../../services/certification.service.js";
 import { TypingText } from "./Projects.jsx";
+import portfolioFallback from "../../data/portfolioFallback.json";
+
+const getVisibleCertifications = (items) =>
+  Array.isArray(items)
+    ? items.filter((cert) => cert.isVisible !== false)
+    : [];
 
 const formatDate = (isoString) => {
   if (!isoString) return "";
@@ -17,9 +23,11 @@ const formatDate = (isoString) => {
 };
 
 const Certifications = () => {
-  const [certifications, setCertifications] = useState([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState("");
+  const [certifications, setCertifications] = useState(() =>
+    getVisibleCertifications(portfolioFallback.certifications)
+  );
+  const [loading] = useState(false);
+  const [error] = useState("");
   const sectionRef = useRef(null);
   const [hasEnteredView, setHasEnteredView] = useState(false);
 
@@ -51,33 +59,31 @@ const Certifications = () => {
   }, []);
 
   useEffect(() => {
+    let isMounted = true;
+
     const fetchCertifications = async () => {
       try {
-        setLoading(true);
-        setError("");
-
         const response = await getCertifications();
 
+        if (!isMounted) return;
+
         if (response.success) {
-          const visibleCertifications = (response.data || []).filter(
-            (cert) => cert.isVisible !== false
-          );
-          setCertifications(visibleCertifications);
-        } else {
-          setError(response.message || "Failed to load certifications.");
+          const visibleCertifications = getVisibleCertifications(response.data);
+          if (visibleCertifications.length > 0) {
+            setCertifications(visibleCertifications);
+          }
         }
       } catch (err) {
-        console.error("Failed to fetch certifications:", err);
-        setError(
-          err.response?.data?.message ||
-          "Unable to load certifications. Please try again later."
-        );
-      } finally {
-        setLoading(false);
+        if (!isMounted) return;
+        console.warn("Background certifications refresh failed; using fallback data:", err.message);
       }
     };
 
     fetchCertifications();
+
+    return () => {
+      isMounted = false;
+    };
   }, []);
 
   return (
@@ -154,9 +160,16 @@ const Certifications = () => {
                   {certificate.certificateImage ? (
                     <img
                       src={certificate.certificateImage}
-                      alt={`${certificate.title} Certificate`}
+                      alt={
+                        certificate.issuer
+                          ? `${certificate.title} certificate issued by ${certificate.issuer}`
+                          : `${certificate.title} certificate`
+                      }
+                      width={400}
+                      height={250}
                       className="h-full w-full p-2.5 object-contain"
                       loading="lazy"
+                      decoding="async"
                     />
                   ) : (
                     <div className="flex h-full w-full items-center justify-center p-3">

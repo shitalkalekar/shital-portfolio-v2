@@ -1,5 +1,11 @@
 import { useEffect, useRef, useState } from "react";
 import { getSkills } from "../../services/skill.service.js";
+import portfolioFallback from "../../data/portfolioFallback.json";
+
+const getVisibleSkills = (items) =>
+  Array.isArray(items)
+    ? items.filter((skill) => skill.isVisible !== false)
+    : [];
 
 const categoryDescriptions = {
   Frontend: "Building responsive and interactive user interfaces.",
@@ -13,9 +19,11 @@ const categoryDescriptions = {
 };
 
 const Skills = () => {
-  const [skills, setSkills] = useState([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState("");
+  const [skills, setSkills] = useState(() =>
+    getVisibleSkills(portfolioFallback.skills)
+  );
+  const [loading] = useState(false);
+  const [error] = useState("");
 
   const sectionRef = useRef(null);
   const containerRef = useRef(null);
@@ -29,34 +37,31 @@ const Skills = () => {
   const [isDragging, setIsDragging] = useState(false);
 
   useEffect(() => {
+    let isMounted = true;
+
     const loadSkills = async () => {
       try {
-        setLoading(true);
-        setError("");
-
         const response = await getSkills();
 
-        if (response.success) {
-          const allSkills = Array.isArray(response.data)
-            ? response.data
-            : [];
+        if (!isMounted) return;
 
-          setSkills(allSkills.filter((skill) => skill.isVisible !== false));
-        } else {
-          setError(response.message || "Failed to load skills.");
+        if (response.success) {
+          const visibleSkills = getVisibleSkills(response.data);
+          if (visibleSkills.length > 0) {
+            setSkills(visibleSkills);
+          }
         }
       } catch (err) {
-        console.error("Skills API error:", err);
-        setError(
-          err.response?.data?.message ||
-          "Failed to load skills. Please try again later."
-        );
-      } finally {
-        setLoading(false);
+        if (!isMounted) return;
+        console.warn("Background skills refresh failed; using fallback data:", err.message);
       }
     };
 
     loadSkills();
+
+    return () => {
+      isMounted = false;
+    };
   }, []);
 
   // Section Header Fade-In-Up IntersectionObserver
@@ -258,9 +263,8 @@ const Skills = () => {
       <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
         {/* Section Header */}
         <div
-          className={`mx-auto max-w-2xl text-center transition-all duration-700 ease-out ${
-            headerVisible ? "opacity-100 translate-y-0" : "opacity-0 translate-y-6"
-          }`}
+          className={`mx-auto max-w-2xl text-center transition-all duration-700 ease-out ${headerVisible ? "opacity-100 translate-y-0" : "opacity-0 translate-y-6"
+            }`}
         >
           <p className="text-sm font-semibold uppercase tracking-wider text-[#7C6CFB] dark:text-[#A58AEF]">
             Technical Skills
@@ -308,9 +312,8 @@ const Skills = () => {
         {/* Infinite Carousel Container with Edge Fade Mask */}
         {!loading && !error && skillGroups.length > 0 && (
           <div
-            className={`mt-12 transition-all duration-700 delay-200 ease-out ${
-              headerVisible ? "opacity-100 translate-y-0" : "opacity-0 translate-y-8"
-            }`}
+            className={`mt-12 transition-all duration-700 delay-200 ease-out ${headerVisible ? "opacity-100 translate-y-0" : "opacity-0 translate-y-8"
+              }`}
           >
             <div className="skills-carousel-mask relative w-full overflow-hidden py-4">
               <div
@@ -328,9 +331,8 @@ const Skills = () => {
                 onTouchStart={handleTouchStart}
                 onTouchMove={handleTouchMove}
                 onTouchEnd={handleTouchEnd}
-                className={`skills-track flex w-full overflow-x-scroll no-scrollbar py-3 gap-5 select-none ${
-                  isDragging ? "cursor-grabbing" : "cursor-grab"
-                }`}
+                className={`skills-track flex w-full overflow-x-scroll no-scrollbar py-3 gap-5 select-none ${isDragging ? "cursor-grabbing" : "cursor-grab"
+                  }`}
               >
                 {displayGroups.map((group, index) => (
                   <div
@@ -420,4 +422,4 @@ const Skills = () => {
   );
 };
 
-export default Skills;
+export default Skills;

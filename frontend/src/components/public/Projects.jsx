@@ -1,14 +1,15 @@
 import { useEffect, useRef, useState } from "react";
 import { getProjects } from "../../services/project.service.js";
+import portfolioFallback from "../../data/portfolioFallback.json";
 
-// Reusable TypingText component - strictly inline cursor directly following typed text
+// Reusable TypingText component - real heading text is in the DOM from initial render
 export const TypingText = ({
   text,
   start = false,
   speed = 80,
   className = "",
 }) => {
-  const [displayedText, setDisplayedText] = useState("");
+  const [displayedText, setDisplayedText] = useState(text);
   const [showCursor, setShowCursor] = useState(false);
 
   useEffect(() => {
@@ -16,32 +17,31 @@ export const TypingText = ({
       typeof window !== "undefined" &&
       window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
-    if (prefersReducedMotion) {
-      setDisplayedText(text);
-      setShowCursor(false);
-      return;
-    }
+    if (prefersReducedMotion || !start) return;
 
-    if (!start) return;
-
-    setShowCursor(true);
     let currentIndex = 0;
-    setDisplayedText("");
+    let hideCursorTimeout;
 
     const interval = setInterval(() => {
+      if (currentIndex === 0) {
+        setShowCursor(true);
+      }
       currentIndex++;
       setDisplayedText(text.slice(0, currentIndex));
 
       if (currentIndex >= text.length) {
         clearInterval(interval);
         // Completely remove cursor from DOM after 500ms
-        setTimeout(() => {
+        hideCursorTimeout = setTimeout(() => {
           setShowCursor(false);
         }, 500);
       }
     }, speed);
 
-    return () => clearInterval(interval);
+    return () => {
+      clearInterval(interval);
+      clearTimeout(hideCursorTimeout);
+    };
   }, [start, text, speed]);
 
   return (
@@ -183,40 +183,42 @@ const ProjectCard = ({ project, index, isVisible }) => {
 };
 
 const Projects = () => {
-  const [projects, setProjects] = useState([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState("");
+  const [projects, setProjects] = useState(() =>
+    Array.isArray(portfolioFallback.projects) ? portfolioFallback.projects : []
+  );
+  const [loading] = useState(false);
+  const [error] = useState("");
 
   const sectionRef = useRef(null);
   const [isVisible, setIsVisible] = useState(false);
 
   useEffect(() => {
+    let isMounted = true;
+
     const loadProjects = async () => {
       try {
-        setLoading(true);
-        setError("");
-
         const response = await getProjects();
 
-        if (response.success) {
-          setProjects(
-            Array.isArray(response.data) ? response.data : []
-          );
-        } else {
-          setError(response.message || "Failed to load projects.");
+        if (!isMounted) return;
+
+        if (
+          response.success &&
+          Array.isArray(response.data) &&
+          response.data.length > 0
+        ) {
+          setProjects(response.data);
         }
       } catch (err) {
-        console.error("Projects API error:", err);
-        setError(
-          err.response?.data?.message ||
-          "Failed to load projects. Please try again later."
-        );
-      } finally {
-        setLoading(false);
+        if (!isMounted) return;
+        console.warn("Background projects refresh failed; using fallback data:", err.message);
       }
     };
 
     loadProjects();
+
+    return () => {
+      isMounted = false;
+    };
   }, []);
 
   // IntersectionObserver: trigger visibility immediately on scroll into view

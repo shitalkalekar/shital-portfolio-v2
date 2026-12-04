@@ -1,0 +1,7 @@
+User-agent: *
+Allow: /
+Disallow: /admin
+Disallow: /admin/
+Disallow: /admin-login
+
+Sitemap: https://shital-portfolio-v2.vercel.app/sitemap.xml

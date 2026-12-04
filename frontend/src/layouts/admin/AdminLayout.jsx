@@ -1,8 +1,10 @@
 import { useState } from "react";
 import { NavLink, Outlet, useNavigate } from "react-router-dom";
 import useAuthStore from "../../store/authStore.js";
+import useRobotsMeta from "../../hooks/useRobotsMeta.js";
 
 const AdminLayout = () => {
+  useRobotsMeta("noindex, nofollow");
   const navigate = useNavigate();
 
   const logout = useAuthStore((state) => state.logout);

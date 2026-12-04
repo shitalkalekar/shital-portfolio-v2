@@ -3,8 +3,10 @@ import { useNavigate } from "react-router-dom";
 
 import { loginAdmin } from "../../services/auth.service.js";
 import useAuthStore from "../../store/authStore.js";
+import useRobotsMeta from "../../hooks/useRobotsMeta.js";
 
 const AdminLogin = () => {
+  useRobotsMeta("noindex, nofollow");
   const navigate = useNavigate();
 
   const login = useAuthStore((state) => state.login);

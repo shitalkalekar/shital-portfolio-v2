@@ -223,7 +223,15 @@ const Hero = ({ profile }) => {
                {profile?.profileImage ? (
                   <img
                     src={profile.profileImage}
-                    alt={profile.name || "Profile"}
+                    alt={
+                      profile.name
+                        ? `${profile.name} — ${profile.title || "Full Stack Developer"}`
+                        : "Shital Kalekar — Full Stack Developer"
+                    }
+                    width={320}
+                    height={320}
+                    fetchPriority="high"
+                    decoding="async"
                     className="relative z-20 h-full w-full rounded-full object-cover object-top border-[6px] border-white dark:border-gray-900"
                   />
                 ) : (
