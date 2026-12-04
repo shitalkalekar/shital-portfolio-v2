@@ -6,7 +6,7 @@ const apiBaseUrl = (
 
 const api = axios.create({
   baseURL: apiBaseUrl,
-  timeout: 60000,
+  timeout: 15000,
   headers: {
     "Content-Type": "application/json",
   },
